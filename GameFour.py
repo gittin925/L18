@@ -62,6 +62,7 @@ class App:
         pyxel.load("board.pyxres")
         self.start(self.p_num)
         pyxel.playm(0,loop=True)
+        self.play = True
         pyxel.run(self.update, self.draw)
     
     def is_stop(self):
@@ -135,6 +136,15 @@ class App:
     
     def proceeds(self):
         self.turn = (self.turn+1)%self.p_num
+
+    def switch_music(self):
+        if pyxel.btnp(pyxel.KEY_P):
+            if self.play:
+                pyxel.stop()
+                self.play = False
+            else:
+                pyxel.playm(0,loop=True)
+                self.play = True
     
     def update(self):
         if not self.gameclear.start:
@@ -170,6 +180,8 @@ class App:
                         self.ax, self.ay = 0, self.A
                         self.allow = Allow("s")
                         self.proceeds()
+
+            self.switch_music()
             
             for b in self.blocks:
                 self.move(b)
