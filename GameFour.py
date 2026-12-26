@@ -61,6 +61,7 @@ class App:
         pyxel.init(self.w+1, self.h+20)
         pyxel.load("board.pyxres")
         self.start(self.p_num)
+        pyxel.playm(0,loop=True)
         pyxel.run(self.update, self.draw)
     
     def is_stop(self):
