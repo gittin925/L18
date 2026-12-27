@@ -35,6 +35,7 @@ class GameClear:
     def __init__(self):
         self.timer = 60
         self.start = False
+        self.is_draw = False
     
     def update(self):
         if self.start:
@@ -43,7 +44,8 @@ class GameClear:
     def draw(self):
         if self.timer == 0:
             pyxel.rect(0,pyxel.height-18,pyxel.width,18,7)
-            pyxel.text(11,pyxel.height-15,f"P{self.start}:WIN!!",0)
+            result = "DRAW!!" if self.is_draw else f"P{self.start}:WIN!!"
+            pyxel.text(11,pyxel.height-15,result,0)
             pyxel.text(11,pyxel.height-7,f"2-7:Replay",0)
 
 class App:
@@ -133,6 +135,9 @@ class App:
                             return b.num+1
         return False
     
+    def is_full(self):
+        return len(self.blocks) >= self.tile_w * self.tile_h
+    
     def proceeds(self):
         self.turn = (self.turn+1)%self.p_num
 
@@ -190,7 +195,11 @@ class App:
 
             if self.is_stop():
                 self.gameclear.start = self.judge()
-                # 勝敗がついたら音楽を止める
+                # 盤が全て埋まり、勝者がいなければ引き分け
+                if not self.gameclear.start and self.is_full():
+                    self.gameclear.start = True
+                    self.gameclear.is_draw = True
+                # 勝敗がつくか引き分けになったら音楽を止める
                 if self.gameclear.start and self.play:
                     pyxel.stop()
                     self.play = False
