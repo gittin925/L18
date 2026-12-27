@@ -24,8 +24,8 @@ REPLAY_KEYS = {
 }
 
 # ゲームパッドのボタン
-PAD_PLACE = pyxel.GAMEPAD1_BUTTON_A  # 対局後は再戦
-PAD_GRAVITY = pyxel.GAMEPAD1_BUTTON_B  # 押しながら十字キーで方向変更
+PAD_PLACE = pyxel.GAMEPAD1_BUTTON_B  # 対局後は再戦
+PAD_GRAVITY = pyxel.GAMEPAD1_BUTTON_A  # 押しながら十字キーで方向変更
 PAD_MUSIC = pyxel.GAMEPAD1_BUTTON_X
 PAD_LEFT = pyxel.GAMEPAD1_BUTTON_DPAD_LEFT
 PAD_RIGHT = pyxel.GAMEPAD1_BUTTON_DPAD_RIGHT
@@ -209,12 +209,12 @@ class App:
         for key, player_count in REPLAY_KEYS.items():
             if pyxel.btnp(key):
                 self.start(player_count)
-        # 最後の一手のAで再戦が始まらないよう、結果が出るまで待つ
+        # 最後の一手のBで再戦が始まらないよう、結果が出るまで待つ
         if self.result.is_shown():
             self.handle_pad_replay()
 
     def handle_pad_replay(self):
-        """十字キーの左右で人数を選び、Aで再戦する"""
+        """十字キーの左右で人数を選び、Bで再戦する"""
         change = pyxel.btnp(PAD_RIGHT) - pyxel.btnp(PAD_LEFT)
         counts = REPLAY_KEYS.values()
         self.replay_count = max(
@@ -241,7 +241,7 @@ class App:
             self.next_turn()
 
     def handle_direction(self):
-        """矢印キーか、B+十字キーで落ちる方向を変える"""
+        """矢印キーか、A+十字キーで落ちる方向を変える"""
         is_pad_gravity = pyxel.btn(PAD_GRAVITY)
         for name, (key, pad, dx, dy) in DIRECTIONS.items():
             if pyxel.btnp(key) or (is_pad_gravity and pyxel.btnp(pad)):
@@ -342,7 +342,7 @@ class App:
         status = f"P:{self.turn + 1}  G:{self.arrow.direction}"
         pyxel.text(11, pyxel.height - 15, status, 7)
         if self.is_pad_used:
-            replay_guide = f"<{self.replay_count}P> A:Replay"
+            replay_guide = f"<{self.replay_count}P> B:Replay"
         else:
             replay_guide = "2-7:Replay"
         self.result.draw(replay_guide)
