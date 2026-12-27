@@ -67,7 +67,12 @@ class App:
         pyxel.run(self.update, self.draw)
     
     def is_stop(self):
-        return all(abs(b.sx) < 1e-6 and abs(b.sy) < 1e-6 for b in self.blocks)
+        # 速度が0でも、マスの途中にいる駒があれば停止とみなさない
+        return all(
+            abs(b.sx) < 1e-6 and abs(b.sy) < 1e-6
+            and b.x % 8 == 0 and b.y % 8 == 0
+            for b in self.blocks
+        )
     
     def nex(self, b):
         nx = b.x + b.sx
