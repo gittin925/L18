@@ -152,7 +152,8 @@ class App:
                 gx = (pyxel.mouse_x // 8) * 8
                 gy = (pyxel.mouse_y // 8) * 8
 
-                if all(gx != b.x or gy != b.y for b in self.blocks):
+                in_board = 0 <= gx < self.w and 0 <= gy < self.h
+                if in_board and all(gx != b.x or gy != b.y for b in self.blocks):
                     if self.is_stop():
                         self.blocks.append(Block(gx, gy, self.turn))
                         self.proceeds()
