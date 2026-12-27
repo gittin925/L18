@@ -190,6 +190,10 @@ class App:
 
             if self.is_stop():
                 self.gameclear.start = self.judge()
+                # 勝敗がついたら音楽を止める
+                if self.gameclear.start and self.play:
+                    pyxel.stop()
+                    self.play = False
                 # print(self.result)
         else:
             keys = [pyxel.KEY_2,pyxel.KEY_3,pyxel.KEY_4,pyxel.KEY_5,pyxel.KEY_6,pyxel.KEY_7]
