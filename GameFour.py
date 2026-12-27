@@ -23,12 +23,24 @@ REPLAY_KEYS = {
     pyxel.KEY_7: 7,
 }
 
-# 落ちる方向: 矢印キー -> (名前, 横向き, 縦向き)
+# ゲームパッドのボタン
+PAD_PLACE = pyxel.GAMEPAD1_BUTTON_A  # 対局後は再戦
+PAD_GRAVITY = pyxel.GAMEPAD1_BUTTON_B  # 押しながら十字キーで方向変更
+PAD_MUSIC = pyxel.GAMEPAD1_BUTTON_X
+PAD_LEFT = pyxel.GAMEPAD1_BUTTON_DPAD_LEFT
+PAD_RIGHT = pyxel.GAMEPAD1_BUTTON_DPAD_RIGHT
+PAD_UP = pyxel.GAMEPAD1_BUTTON_DPAD_UP
+PAD_DOWN = pyxel.GAMEPAD1_BUTTON_DPAD_DOWN
+PAD_BUTTONS = (
+    PAD_PLACE, PAD_GRAVITY, PAD_MUSIC, PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN
+)
+
+# 方向の名前 -> (矢印キー, 十字キー, 横向き, 縦向き)
 DIRECTIONS = {
-    pyxel.KEY_LEFT: ("a", -1, 0),
-    pyxel.KEY_RIGHT: ("d", 1, 0),
-    pyxel.KEY_UP: ("w", 0, -1),
-    pyxel.KEY_DOWN: ("s", 0, 1),
+    "a": (pyxel.KEY_LEFT, PAD_LEFT, -1, 0),
+    "d": (pyxel.KEY_RIGHT, PAD_RIGHT, 1, 0),
+    "w": (pyxel.KEY_UP, PAD_UP, 0, -1),
+    "s": (pyxel.KEY_DOWN, PAD_DOWN, 0, 1),
 }
 # 矢印の絵の位置（イメージバンク1の、何マス目か）
 ARROW_TILES = {"w": (0, 1), "a": (1, 1), "s": (1, 0), "d": (0, 0)}
@@ -74,6 +86,24 @@ class Arrow:
             pyxel.blt(1, pyxel.height - 17, 1, tx * TILE, ty * TILE, TILE, TILE, 0)
 
 
+class Cursor:
+    """ゲームパッドで駒を置くマスを選ぶ枠（使うまでは表示しない）"""
+
+    def __init__(self):
+        self.col, self.row = COLS // 2, ROWS // 2
+        self.is_visible = False
+
+    def move(self, dx, dy):
+        self.is_visible = True
+        self.col = max(0, min(self.col + dx, COLS - 1))
+        self.row = max(0, min(self.row + dy, ROWS - 1))
+
+    def draw(self):
+        if self.is_visible:
+            # 盤の線に重ねて描く
+            pyxel.rectb(self.col * TILE, self.row * TILE, TILE + 1, TILE + 1, 10)
+
+
 class Result:
     """対局の結果"""
 
@@ -90,11 +120,14 @@ class Result:
         if self.is_finished:
             self.timer = max(self.timer - 1, 0)
 
-    def draw(self):
-        if self.timer == 0:
+    def is_shown(self):
+        return self.timer == 0
+
+    def draw(self, replay_guide):
+        if self.is_shown():
             pyxel.rect(0, pyxel.height - 18, pyxel.width, 18, 7)
             pyxel.text(11, pyxel.height - 15, self.message, 0)
-            pyxel.text(11, pyxel.height - 7, "2-7:Replay", 0)
+            pyxel.text(11, pyxel.height - 7, replay_guide, 0)
 
 
 def slide(pos, speed, limit, obstacles):
@@ -128,6 +161,8 @@ class App:
         pyxel.init(BOARD_W + 1, BOARD_H + 20)
         pyxel.load("board.pyxres")
         self.is_music_on = False
+        self.is_pad_used = False
+        self.cursor = Cursor()
         self.start(DEFAULT_PLAYERS)
         pyxel.run(self.update, self.draw)
 
@@ -135,6 +170,7 @@ class App:
         """新しい対局を始める"""
         pyxel.mouse(True)
         self.player_count = player_count
+        self.replay_count = player_count  # ゲームパッドで選ぶ再戦の人数
         self.turn = 0
         self.blocks = []
         self.ax, self.ay = 0, GRAVITY
@@ -144,6 +180,9 @@ class App:
     # ---- 更新 ----
 
     def update(self):
+        if any(pyxel.btnp(button) for button in PAD_BUTTONS):
+            self.is_pad_used = True
+
         if self.result.is_finished:
             self.update_finished()
         else:
@@ -155,6 +194,7 @@ class App:
         if self.is_stopped():
             self.handle_place()
             self.handle_direction()
+        self.handle_cursor()
         self.handle_music()
 
         for block in self.blocks:
@@ -169,15 +209,31 @@ class App:
         for key, player_count in REPLAY_KEYS.items():
             if pyxel.btnp(key):
                 self.start(player_count)
+        # 最後の一手のAで再戦が始まらないよう、結果が出るまで待つ
+        if self.result.is_shown():
+            self.handle_pad_replay()
+
+    def handle_pad_replay(self):
+        """十字キーの左右で人数を選び、Aで再戦する"""
+        change = pyxel.btnp(PAD_RIGHT) - pyxel.btnp(PAD_LEFT)
+        counts = REPLAY_KEYS.values()
+        self.replay_count = max(
+            min(counts), min(self.replay_count + change, max(counts))
+        )
+        if pyxel.btnp(PAD_PLACE):
+            self.start(self.replay_count)
 
     # ---- 入力 ----
 
     def handle_place(self):
-        """クリックしたマスに駒を置く"""
-        if not pyxel.btnp(pyxel.MOUSE_BUTTON_LEFT):
-            return
-        x = pyxel.mouse_x // TILE * TILE
-        y = pyxel.mouse_y // TILE * TILE
+        """クリックしたマスか、カーソルのマスに駒を置く"""
+        if pyxel.btnp(pyxel.MOUSE_BUTTON_LEFT):
+            self.place(pyxel.mouse_x // TILE, pyxel.mouse_y // TILE)
+        elif pyxel.btnp(PAD_PLACE) and self.cursor.is_visible:
+            self.place(self.cursor.col, self.cursor.row)
+
+    def place(self, col, row):
+        x, y = col * TILE, row * TILE
         in_board = 0 <= x < BOARD_W and 0 <= y < BOARD_H
         is_empty = all((x, y) != (b.x, b.y) for b in self.blocks)
         if in_board and is_empty:
@@ -185,18 +241,31 @@ class App:
             self.next_turn()
 
     def handle_direction(self):
-        """矢印キーで落ちる方向を変える"""
-        for key, (name, dx, dy) in DIRECTIONS.items():
-            if pyxel.btnp(key):
+        """矢印キーか、B+十字キーで落ちる方向を変える"""
+        is_pad_gravity = pyxel.btn(PAD_GRAVITY)
+        for name, (key, pad, dx, dy) in DIRECTIONS.items():
+            if pyxel.btnp(key) or (is_pad_gravity and pyxel.btnp(pad)):
                 if name != self.arrow.direction:
                     self.ax, self.ay = dx * GRAVITY, dy * GRAVITY
                     self.arrow = Arrow(name)
                     self.next_turn()
                 return
 
+    def handle_cursor(self):
+        """十字キーでカーソルを動かす（駒が動いている間も動かせる）"""
+        if pyxel.btnp(pyxel.MOUSE_BUTTON_LEFT):
+            self.cursor.is_visible = False
+        elif pyxel.btnp(PAD_PLACE):
+            self.cursor.is_visible = True
+        if pyxel.btn(PAD_GRAVITY):
+            return
+        for _, pad, dx, dy in DIRECTIONS.values():
+            if pyxel.btnp(pad, hold=8, repeat=3):
+                self.cursor.move(dx, dy)
+
     def handle_music(self):
-        """Pキーで音楽のON/OFFを切り替える"""
-        if pyxel.btnp(pyxel.KEY_P):
+        """PキーかXボタンで音楽のON/OFFを切り替える"""
+        if pyxel.btnp(pyxel.KEY_P) or pyxel.btnp(PAD_MUSIC):
             if self.is_music_on:
                 self.stop_music()
             else:
@@ -267,10 +336,16 @@ class App:
         for block in self.blocks:
             block.draw()
         pyxel.bltm(0, 0, 1, 0, 0, BOARD_W + 1, BOARD_H + 1, 0)
+        if not self.result.is_finished:
+            self.cursor.draw()
         self.arrow.draw()
         status = f"P:{self.turn + 1}  G:{self.arrow.direction}"
         pyxel.text(11, pyxel.height - 15, status, 7)
-        self.result.draw()
+        if self.is_pad_used:
+            replay_guide = f"<{self.replay_count}P> A:Replay"
+        else:
+            replay_guide = "2-7:Replay"
+        self.result.draw(replay_guide)
 
 
 App()
